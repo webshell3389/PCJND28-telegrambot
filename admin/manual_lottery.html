@@ -1,1 +1,710 @@
- 
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>手动开奖管理</title>
+    <meta name="renderer" content="webkit">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <link rel="stylesheet" href="js/layui-v2.6.3/css/layui.css" media="all">
+    <link rel="stylesheet" href="css/bootstrap.min.css?v=3.3.7" media="all">
+    <link rel="stylesheet" href="css/font-awesome.min.css" media="all">
+    <link rel="stylesheet" href="css/animate.css" media="all">
+    <link rel="stylesheet" href="css/style.css?v=4.1.0" media="all">
+    <style>
+        .layuimini-container { padding: 15px; background: #f5f5f5; min-height: calc(100vh - 100px); }
+        .layuimini-main { background: #fff; border-radius: 4px; padding: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .table-search-fieldset { border: none; margin: 0; padding: 0; }
+        .table-search-fieldset legend { font-size: 16px; font-weight: 600; color: #333; padding-left: 10px; border-left: 4px solid #1E9FFF; margin-bottom: 15px; }
+        .status-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-completed { background: #d4edda; color: #155724; }
+        .status-error { background: #f8d7da; color: #721c24; }
+        .stat-card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); transition: all 0.3s; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        .stat-card .stat-icon { width: 50px; height: 50px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #fff; }
+        .stat-card .stat-value { font-size: 28px; font-weight: 700; color: #333; margin-top: 10px; }
+        .stat-card .stat-label { font-size: 14px; color: #666; margin-top: 5px; }
+        .icon-pending { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .icon-completed { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .icon-total { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .toolbar-btn { margin-right: 10px; }
+        .layui-table-cell { font-size: 14px; }
+        .action-btn { padding: 2px 8px; margin: 0 2px; }
+        .search-box { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .filter-tags { margin-top: 10px; }
+        .filter-tag { display: inline-block; padding: 4px 12px; margin-right: 8px; margin-bottom: 8px; background: #e9ecef; border-radius: 20px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+        .filter-tag.active { background: #1E9FFF; color: #fff; }
+        .filter-tag:hover { background: #1E9FFF; color: #fff; }
+        .result-num { display: inline-block; width: 32px; height: 32px; line-height: 32px; text-align: center; background: #1E9FFF; color: #fff; border-radius: 50%; margin: 0 2px; font-weight: 600; }
+        .modal-header-custom { padding: 15px 20px; border-bottom: 1px solid #eee; background: #f8f9fa; }
+        .modal-body-custom { padding: 20px; }
+        .form-row { display: flex; gap: 15px; margin-bottom: 15px; }
+        .form-row .form-group { flex: 1; }
+        .chart-container { background: #fff; border-radius: 8px; padding: 20px; margin-top: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    </style>
+</head>
+<body class="gray-bg">
+<div class="layuimini-container">
+    <div class="layuimini-main">
+        
+        <!-- 统计卡片 -->
+        <div class="row">
+            <div class="col-sm-4">
+                <div class="stat-card">
+                    <div style="display: flex; align-items: center;">
+                        <div class="stat-icon icon-pending"><i class="fa fa-clock-o"></i></div>
+                        <div style="margin-left: 15px;">
+                            <div class="stat-value" id="pending-count">0</div>
+                            <div class="stat-label">待开奖期数</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="stat-card">
+                    <div style="display: flex; align-items: center;">
+                        <div class="stat-icon icon-completed"><i class="fa fa-check-circle"></i></div>
+                        <div style="margin-left: 15px;">
+                            <div class="stat-value" id="completed-count">0</div>
+                            <div class="stat-label">已开奖期数</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="stat-card">
+                    <div style="display: flex; align-items: center;">
+                        <div class="stat-icon icon-total"><i class="fa fa-list-alt"></i></div>
+                        <div style="margin-left: 15px;">
+                            <div class="stat-value" id="total-count">0</div>
+                            <div class="stat-label">总期数</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 搜索区域 -->
+        <fieldset class="table-search-fieldset">
+            <legend>开奖管理</legend>
+            <div class="search-box">
+                <div class="layui-form-item">
+                    <div class="layui-inline">
+                        <label class="layui-form-label" style="width: 100px;">查询类型</label>
+                        <div class="layui-input-inline">
+                            <button class="layui-btn" id="tabs">
+                                <p id="tabs-text" style="text-align: center;"></p>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <label class="layui-form-label" style="width: 80px;">关键词</label>
+                        <div class="layui-input-inline">
+                            <input type="text" id="input_value" autocomplete="off" class="layui-input" placeholder="请输入关键词">
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <label class="layui-form-label" style="width: 80px;">状态</label>
+                        <div class="layui-input-inline">
+                            <select id="status_filter" lay-filter="status_filter">
+                                <option value="">全部</option>
+                                <option value="pending">未完成</option>
+                                <option value="completed">已完成</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <button class="layui-btn layui-btn-primary" lay-submit lay-filter="data-search-btn"><i class="layui-icon"></i> 搜索</button>
+                        <button class="layui-btn layui-btn-normal" id="refresh-btn"><i class="fa fa-refresh"></i> 刷新</button>
+                    </div>
+                </div>
+                <div class="filter-tags">
+                    <span class="filter-tag active" data-status="">全部</span>
+                    <span class="filter-tag" data-status="pending">未完成</span>
+                    <span class="filter-tag" data-status="completed">已完成</span>
+                </div>
+            </div>
+        </fieldset>
+        
+        <!-- 表格工具栏模板 -->
+        <script type="text/html" id="toolbarDemo">
+            <div class="layui-btn-container">
+                <button class="layui-btn layui-btn-sm toolbar-btn" lay-event="batchComplete">
+                    <i class="fa fa-check"></i> 批量完成
+                </button>
+                <button class="layui-btn layui-btn-danger layui-btn-sm toolbar-btn" lay-event="batchDelete">
+                    <i class="fa fa-trash"></i> 批量删除
+                </button>
+                <button class="layui-btn layui-btn-warm layui-btn-sm toolbar-btn" lay-event="exportData">
+                    <i class="fa fa-download"></i> 导出数据
+                </button>
+            </div>
+        </script>
+        
+        <!-- 操作列模板 -->
+        <script type="text/html" id="actionTpl">
+            <# if(d.status === 'pending' || d.status === undefined){ #>
+                <a class="layui-btn layui-btn-xs layui-btn-normal action-btn" lay-event="complete"><i class="fa fa-check"></i> 完成</a>
+            <# } #>
+            <a class="layui-btn layui-btn-xs layui-btn-primary action-btn" lay-event="view"><i class="fa fa-eye"></i> 查看</a>
+            <a class="layui-btn layui-btn-xs layui-btn-danger action-btn" lay-event="delete"><i class="fa fa-trash"></i> 删除</a>
+        </script>
+        
+        <!-- 状态列模板 -->
+        <script type="text/html" id="statusTpl">
+            <# if(d.status === 'completed'){ #>
+                <span class="status-badge status-completed"><i class="fa fa-check-circle"></i> 已完成</span>
+            <# } else if(d.status === 'error'){ #>
+                <span class="status-badge status-error"><i class="fa fa-exclamation-circle"></i> 异常</span>
+            <# } else { #>
+                <span class="status-badge status-pending"><i class="fa fa-clock-o"></i> 未完成</span>
+            <# } #>
+        </script>
+        
+        <!-- 结果列模板 -->
+        <script type="text/html" id="resultTpl">
+            <# if(d.one !== undefined){ #>
+                <span class="result-num">{{d.one}}</span>
+                <span class="result-num">{{d.two}}</span>
+                <span class="result-num">{{d.three}}</span>
+            <# } else { #>
+                <span style="color: #999;">待开奖</span>
+            <# } #>
+        </script>
+
+        <table class="layui-hide" id="currentTableId" lay-filter="currentTableFilter"></table>
+
+        <!-- 图表区域 -->
+        <div class="chart-container">
+            <h4 style="margin-bottom: 15px; font-weight: 600;"><i class="fa fa-bar-chart"></i> 开奖统计报表</h4>
+            <div id="lotteryChart" style="width: 100%; height: 400px;"></div>
+        </div>
+
+    </div>
+</div>
+
+<script src="js/layui-v2.6.3/layui.js" charset="utf-8"></script>
+<script src="js/jquery.min.js"></script>
+<script src="js/jquery.cookie.js"></script>
+<script src="config.js"></script>
+<script src="js/plugins/echarts/echarts.min.js"></script>
+<script>
+// ==================== 配置区域 ====================
+var API_BASE = url || "http://your-server-ip:5898"; // 远程接口基础地址
+
+// 接口配置（请根据实际后端接口调整）
+var API_ENDPOINTS = {
+    LIST: API_BASE + "/api/lottery/list",           // 获取开奖列表 [GET]
+    DETAIL: API_BASE + "/api/lottery/detail",       // 获取开奖详情 [GET]
+    CREATE: API_BASE + "/api/lottery/create",       // 创建开奖记录 [POST]
+    UPDATE: API_BASE + "/api/lottery/update",       // 更新开奖记录 [PUT]
+    DELETE: API_BASE + "/api/lottery/delete",       // 删除开奖记录 [DELETE]
+    COMPLETE: API_BASE + "/api/lottery/complete",   // 完成开奖 [POST]
+    BATCH_COMPLETE: API_BASE + "/api/lottery/batch-complete", // 批量完成 [POST]
+    BATCH_DELETE: API_BASE + "/api/lottery/batch-delete",     // 批量删除 [POST]
+    STATISTICS: API_BASE + "/api/lottery/statistics", // 统计数据 [GET]
+    EXPORT: API_BASE + "/api/lottery/export"        // 导出数据 [GET]
+};
+
+// ==================== 全局变量 ====================
+var type = "开奖期号";
+var typeName = "id";
+var checkSum = 0;
+var data = [];
+var selectData = [];
+var isSelectAll = false;
+var session = $.cookie('session');
+var userinfo = {};
+var currentLayerIndex = null;
+var myChart = null;
+
+// ==================== 初始化加载 ====================
+$(function () {
+    $("#tabs-text").text(type);
+    initDataTable();
+    initEventListeners();
+    loadStatistics();
+});
+
+// ==================== 初始化表格 ====================
+function initDataTable() {
+    layui.use(['form', 'table', 'layer', 'laydate'], function () {
+        var form = layui.form;
+        var table = layui.table;
+        var layer = layui.layer;
+        
+        table.render({
+            elem: '#currentTableId',
+            url: API_ENDPOINTS.LIST,
+            where: { cookie: session },
+            method: 'get',
+            toolbar: '#toolbarDemo',
+            title: "开奖记录表",
+            text: { none: '暂无相关数据' },
+            defaultToolbar: ['filter', 'exports', 'print'],
+            cols: [[
+                {type: 'checkbox', fixed: 'left'},
+                {field: 'id', title: '开奖期号', sort: true, minWidth: 120},
+                {field: 'result_time', title: '开奖时间', sort: true, minWidth: 160},
+                {field: 'result', title: '开奖结果', templet: '#resultTpl', minWidth: 150},
+                {field: 'status', title: '状态', templet: '#statusTpl', minWidth: 100},
+                {field: 'bet_count', title: '投注数', sort: true, minWidth: 80},
+                {field: 'prize_amount', title: '奖金总额', sort: true, minWidth: 100},
+                {fixed: 'right', title: '操作', toolbar: '#actionTpl', minWidth: 180}
+            ]],
+            limits: [10, 15, 20, 25, 50, 100],
+            limit: 15,
+            page: true,
+            skin: 'line',
+            even: true,
+            done: function(res, curr, count){
+                updateStats(res.data || res.rows || []);
+            }
+        });
+        
+        // 监听搜索操作
+        form.on('submit(data-search-btn)', function (res) {
+            var statusVal = $('#status_filter').val();
+            var where = {
+                cookie: session,
+                key: typeName,
+                value: $('#input_value').val()
+            };
+            if(statusVal) where.status = statusVal;
+            
+            table.reload('currentTableId', {
+                url: API_BASE + '/api/lottery/search',
+                where: where
+            }, true);
+            return false;
+        });
+        
+        // 状态筛选 change 事件
+        form.on('select(status_filter)', function(data){
+            var statusVal = data.value;
+            $('.filter-tag').removeClass('active');
+            $('.filter-tag[data-status="'+statusVal+'"]').addClass('active');
+        });
+    });
+}
+
+// ==================== 事件监听 ====================
+function initEventListeners() {
+    // 下拉选择类型
+    layui.use('dropdown', function(){
+        var dropdown = layui.dropdown;
+        dropdown.render({
+            elem: '#tabs',
+            data: [{ title: '开奖期号', name: "id" }],
+            id: 'tabs',
+            click: function(obj){
+                type = obj.title;
+                typeName = obj.name;
+                $("#tabs-text").text(type);
+            }
+        });
+    });
+    
+    // 标签筛选点击
+    $(document).on('click', '.filter-tag', function(){
+        var status = $(this).data('status');
+        $('.filter-tag').removeClass('active');
+        $(this).addClass('active');
+        $('#status_filter').val(status);
+        layui.form.render('select');
+        
+        layui.use('table', function(){
+            var table = layui.table;
+            var where = { cookie: session, key: typeName, value: $('#input_value').val() };
+            if(status) where.status = status;
+            
+            table.reload('currentTableId', {
+                url: status ? API_BASE + '/api/lottery/search' : API_ENDPOINTS.LIST,
+                where: where
+            }, true);
+        });
+    });
+    
+    // 刷新按钮
+    $(document).on('click', '#refresh-btn', function(){
+        loadStatistics();
+        layui.use('table', function(){
+            var table = layui.table;
+            table.reload('currentTableId', {
+                url: API_ENDPOINTS.LIST,
+                where: { cookie: session }
+            }, true);
+        });
+        layer.msg('刷新成功', {icon: 1});
+    });
+    
+    // 表格工具栏事件
+    layui.use('table', function(){
+        var table = layui.table;
+        
+        table.on('toolbar(currentTableFilter)', function (obj) {
+            if(selectData.length == 0 && obj.event != 'exportData'){
+                layer.msg('请先选择数据！');
+                return;
+            }
+            
+            if(obj.event === 'batchComplete'){
+                batchComplete();
+            } else if(obj.event === 'batchDelete'){
+                batchDelete();
+            } else if(obj.event === 'exportData'){
+                exportData();
+            }
+        });
+        
+        // 复选框选择
+        table.on('checkbox(currentTableFilter)', function (obj) {
+            handleCheckboxChange(obj);
+        });
+        
+        // 行工具事件
+        table.on('tool(currentTableFilter)', function (obj) {
+            userinfo = obj.data;
+            if (obj.event === 'complete') {
+                completeLottery(obj);
+            } else if (obj.event === 'view') {
+                viewDetail(obj);
+            } else if (obj.event === 'delete') {
+                deleteLottery(obj);
+            }
+        });
+    });
+}
+
+// ==================== 业务函数 ====================
+
+// 处理复选框变化
+function handleCheckboxChange(obj) {
+    if (obj.type == "all" && isSelectAll == false) {
+        isSelectAll = true;
+        selectData = [];
+        layui.use('table', function(table){
+            table.getData('currentTableId').then(function(res){
+                selectData = res.data || res;
+            });
+        });
+    } else if(obj.type == "all" && isSelectAll == true){
+        isSelectAll = false;
+        selectData = [];
+    } else if(obj.type == "one" && obj.checked == true){
+        selectData.push(obj.data);
+    } else if(obj.type == "one" && obj.checked == false){
+        for (var i = 0; i < selectData.length; i++) {
+            if (selectData[i]['id'] == obj.data['id']){
+                selectData.splice(i, 1);
+                break;
+            }
+        }
+    }
+}
+
+// 完成开奖
+function completeLottery(obj) {
+    var data = obj.data;
+    currentLayerIndex = layer.prompt({
+        formType: 3,
+        title: '请输入开奖结果（格式：百位,十位,个位）',
+        value: data.one ? data.one+','+data.two+','+data.three : '',
+        area: ['300px', '100px']
+    }, function(result, index){
+        var nums = result.split(',');
+        if(nums.length != 3){
+            layer.msg('格式错误，请输入三个数字，用逗号分隔');
+            return;
+        }
+        
+        $.ajax({
+            type: "POST",
+            url: API_ENDPOINTS.COMPLETE,
+            contentType: "application/json",
+            dataType: "json",
+            data: JSON.stringify({
+                cookie: session,
+                id: data.id,
+                one: parseInt(nums[0]),
+                two: parseInt(nums[1]),
+                three: parseInt(nums[2])
+            }),
+            success: function(msg){
+                if(msg.status == 200 || msg.code == 0 || msg.success){
+                    layer.msg('完成成功！', {icon: 1});
+                    refreshTable();
+                } else {
+                    layer.msg(msg.message || '操作失败！');
+                }
+            },
+            error: function(err){
+                layer.msg('网络错误，请稍后重试');
+            },
+            complete: function(){
+                layer.close(index);
+            }
+        });
+    });
+}
+
+// 查看详情
+function viewDetail(obj) {
+    var data = obj.data;
+    var html = `
+        <div class="modal-body-custom">
+            <div class="form-row">
+                <div class="form-group">
+                    <label><strong>开奖期号：</strong></label>
+                    <p>${data.id || '-'}</p>
+                </div>
+                <div class="form-group">
+                    <label><strong>开奖时间：</strong></label>
+                    <p>${data.result_time || '-'}</p>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label><strong>开奖结果：</strong></label>
+                    <p>
+                        ${data.one !== undefined ? 
+                            '<span class="result-num">'+data.one+'</span>'+
+                            '<span class="result-num">'+data.two+'</span>'+
+                            '<span class="result-num">'+data.three+'</span>' : 
+                            '<span style="color:#999;">待开奖</span>'}
+                    </p>
+                </div>
+                <div class="form-group">
+                    <label><strong>状态：</strong></label>
+                    <p>${getStatusText(data.status)}</p>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label><strong>投注数：</strong></label>
+                    <p>${data.bet_count || 0} 注</p>
+                </div>
+                <div class="form-group">
+                    <label><strong>奖金总额：</strong></label>
+                    <p>¥${data.prize_amount || 0}</p>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    layer.open({
+        type: 1,
+        title: '开奖详情',
+        area: ['500px', '350px'],
+        skin: 'layui-layer-lan',
+        content: html,
+        btn: ['关闭'],
+        btnAlign: 'c'
+    });
+}
+
+// 删除开奖
+function deleteLottery(obj) {
+    var data = obj.data;
+    layer.confirm('确定要删除期号 ' + data.id + ' 吗？', function(index){
+        $.ajax({
+            type: "DELETE",
+            url: API_ENDPOINTS.DELETE,
+            contentType: "application/json",
+            dataType: "json",
+            data: JSON.stringify({
+                cookie: session,
+                id: data.id
+            }),
+            success: function(msg){
+                if(msg.status == 200 || msg.code == 0 || msg.success){
+                    layer.msg('删除成功！', {icon: 1});
+                    refreshTable();
+                } else {
+                    layer.msg(msg.message || '删除失败！');
+                }
+            },
+            error: function(err){
+                layer.msg('网络错误，请稍后重试');
+            },
+            complete: function(){
+                layer.close(index);
+            }
+        });
+    });
+}
+
+// 批量完成
+function batchComplete() {
+    var ids = selectData.map(item => item.id).join(',');
+    layer.confirm('您一共选择了 ' + selectData.length + ' 条记录，确认批量完成？', function(index){
+        $.ajax({
+            type: "POST",
+            url: API_ENDPOINTS.BATCH_COMPLETE,
+            contentType: "application/json",
+            dataType: "json",
+            data: JSON.stringify({
+                cookie: session,
+                ids: ids
+            }),
+            success: function(msg){
+                if(msg.status == 200 || msg.code == 0 || msg.success){
+                    layer.msg('批量完成成功！', {icon: 1});
+                    refreshTable();
+                } else {
+                    layer.msg(msg.message || '操作失败！');
+                }
+            },
+            error: function(err){
+                layer.msg('网络错误，请稍后重试');
+            },
+            complete: function(){
+                layer.close(index);
+                selectData = [];
+            }
+        });
+    });
+}
+
+// 批量删除
+function batchDelete() {
+    var ids = selectData.map(item => item.id).join(',');
+    layer.confirm('您一共选择了 ' + selectData.length + ' 条记录，请谨慎删除！', function(index){
+        $.ajax({
+            type: "POST",
+            url: API_ENDPOINTS.BATCH_DELETE,
+            contentType: "application/json",
+            dataType: "json",
+            data: JSON.stringify({
+                cookie: session,
+                ids: ids
+            }),
+            success: function(msg){
+                if(msg.status == 200 || msg.code == 0 || msg.success){
+                    layer.msg('批量删除成功！', {icon: 1});
+                    refreshTable();
+                } else {
+                    layer.msg(msg.message || '删除失败！');
+                }
+            },
+            error: function(err){
+                layer.msg('网络错误，请稍后重试');
+            },
+            complete: function(){
+                layer.close(index);
+                selectData = [];
+            }
+        });
+    });
+}
+
+// 导出数据
+function exportData() {
+    window.location.href = API_ENDPOINTS.EXPORT + '?cookie=' + session;
+    layer.msg('导出中，请稍候...', {icon: 16, time: 1000});
+}
+
+// 加载统计数据
+function loadStatistics() {
+    $.ajax({
+        type: "GET",
+        url: API_ENDPOINTS.STATISTICS,
+        data: { cookie: session },
+        dataType: "json",
+        success: function(msg){
+            var stats = msg.data || msg;
+            $('#pending-count').text(stats.pending || 0);
+            $('#completed-count').text(stats.completed || 0);
+            $('#total-count').text(stats.total || 0);
+            
+            // 更新图表
+            updateChart(stats);
+        },
+        error: function(err){
+            console.log('统计数据加载失败');
+        }
+    });
+}
+
+// 更新统计显示
+function updateStats(dataList) {
+    var pending = 0, completed = 0;
+    dataList.forEach(function(item){
+        if(item.status === 'completed'){
+            completed++;
+        } else {
+            pending++;
+        }
+    });
+    
+    $('#pending-count').text(pending);
+    $('#completed-count').text(completed);
+    $('#total-count').text(dataList.length);
+}
+
+// 刷新表格
+function refreshTable() {
+    layui.use('table', function(){
+        var table = layui.table;
+        table.reload('currentTableId', {
+            url: API_ENDPOINTS.LIST,
+            where: { cookie: session }
+        }, true);
+    });
+    loadStatistics();
+}
+
+// 获取状态文本
+function getStatusText(status) {
+    if(status === 'completed') return '<span class="status-badge status-completed">已完成</span>';
+    if(status === 'error') return '<span class="status-badge status-error">异常</span>';
+    return '<span class="status-badge status-pending">未完成</span>';
+}
+
+// 更新图表
+function updateChart(stats) {
+    if(myChart) myChart.dispose();
+    myChart = echarts.init(document.getElementById('lotteryChart'));
+    
+    var option = {
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['待开奖', '已完成'] },
+        grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+        xAxis: {
+            type: 'category',
+            boundaryGap: false,
+            data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+        },
+        yAxis: { type: 'value' },
+        series: [
+            {
+                name: '待开奖',
+                type: 'line',
+                stack: '总量',
+                data: [stats.pendingByDay || [0,0,0,0,0,0,0]],
+                itemStyle: { color: '#f5576c' },
+                areaStyle: {}
+            },
+            {
+                name: '已完成',
+                type: 'line',
+                stack: '总量',
+                data: [stats.completedByDay || [0,0,0,0,0,0,0]],
+                itemStyle: { color: '#4facfe' },
+                areaStyle: {}
+            }
+        ]
+    };
+    
+    myChart.setOption(option);
+}
+
+// 窗口大小改变时重绘图表
+window.addEventListener('resize', function() {
+    if(myChart) myChart.resize();
+});
+</script>
+
+</body>
+</html>
