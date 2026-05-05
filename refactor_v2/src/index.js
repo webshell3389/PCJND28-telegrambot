@@ -4,7 +4,10 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { initializeDatabase } from './database/init.js';
 import adminRoutes from './routes/admin.js';
+import gameRoutes from './routes/game.js';
+import userRoutes from './routes/user.js';
 import winston from 'winston';
+import cronScheduler from './services/cron/scheduler.js';
 
 dotenv.config();
 
@@ -54,6 +57,8 @@ app.get('/health', (req, res) => {
 
 // API routes
 app.use('/api/admin', adminRoutes);
+app.use('/api/game', gameRoutes);
+app.use('/api/user', userRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -95,6 +100,9 @@ async function startServer() {
     // Initialize database schema
     await initializeDatabase();
     
+    // Start cron scheduler
+    cronScheduler.start();
+    
     // Start server
     app.listen(PORT, () => {
       logger.info(`Server running on port ${PORT}`);
@@ -106,6 +114,8 @@ async function startServer() {
 ║   Server: http://localhost:${PORT}                       ║
 ║   Health: http://localhost:${PORT}/health                ║
 ║   Admin API: http://localhost:${PORT}/api/admin          ║
+║   Game API:  http://localhost:${PORT}/api/game           ║
+║   User API:  http://localhost:${PORT}/api/user           ║
 ║                                                          ║
 ║   Environment: ${process.env.NODE_ENV || 'development'}                          ║
 ╚══════════════════════════════════════════════════════════╝

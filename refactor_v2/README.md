@@ -1,148 +1,224 @@
-# Canada 28 Refactored System - V2
+# Canada 28 Refactored Backend System
 
-## 重构说明
+## 项目概述
 
-这是一个完全重构的加拿大 28 Telegram 游戏系统后端，解决了原系统的所有核心问题：
+本项目是将原有的 `app.js` Telegram 机器人应用完全重构为现代化的后端服务架构。新系统采用模块化设计，具有更好的可维护性、可扩展性和性能。
 
-### 主要改进
+## 架构特点
 
-**1. 安全性提升**
-- ✅ 参数化查询防止 SQL 注入
-- ✅ JWT 认证和角色权限控制
-- ✅ API 限流防护
-- ✅ Helmet 安全头
-- ✅ 事务处理确保数据一致性
-
-**2. 数据库优化**
-- ✅ InnoDB 引擎支持事务
-- ✅ 完整索引优化查询性能
-- ✅ 外键约束保证数据完整性
-- ✅ 统计表缓存提升报表速度
-
-**3. 功能增强**
-- ✅ 完整用户统计（投注次数、中奖率、盈亏）
-- ✅ 分页投注记录（支持筛选、排序）
-- ✅ 10+ 种报表功能
-- ✅ 实时平台概览
-- ✅ 风控监控（大额投注预警）
-- ✅ 代理佣金结算
-
-**4. 代码质量**
-- ✅ ES6+ 模块化架构
-- ✅ Service 层业务逻辑封装
-- ✅ 统一错误处理
-- ✅ 结构化日志记录
-- ✅ RESTful API 设计
-
-## 项目结构
-
+### 1. 分层架构
 ```
-refactor_v2/
-├── src/
-│   ├── config/          # 配置文件
-│   │   └── database.js  # 数据库连接池
-│   ├── controllers/     # 控制器层
-│   ├── models/          # 数据模型
-│   ├── routes/          # 路由定义
-│   │   └── admin.js     # 管理后台 API
-│   ├── middleware/      # 中间件
-│   │   ├── auth.js      # JWT 认证
-│   │   └── rateLimit.js # API 限流
-│   ├── services/        # 业务逻辑层
-│   │   ├── userService.js    # 用户服务
-│   │   └── reportService.js  # 报表服务
-│   ├── database/        # 数据库脚本
-│   │   └── init.js      # 初始化表结构
-│   ├── telegram/        # Telegram Bot 集成
-│   ├── utils/           # 工具函数
-│   └── index.js         # 应用入口
-├── package.json
-└── .env.example
+src/
+├── config/          # 配置文件
+│   └── database.js  # 数据库连接配置
+├── routes/          # API 路由
+│   ├── admin.js     # 管理后台 API
+│   ├── game.js      # 游戏相关 API
+│   └── user.js      # 用户相关 API
+├── services/        # 业务逻辑层
+│   ├── betService.js       # 投注服务
+│   ├── userService.js      # 用户服务
+│   ├── game/
+│   │   └── gameService.js  # 游戏核心逻辑
+│   └── cron/
+│       └── scheduler.js    # 定时任务调度
+├── middleware/      # 中间件
+│   ├── auth.js      # 认证中间件
+│   └── rateLimit.js # 限流中间件
+├── database/        # 数据库相关
+│   └── init.js      # 数据库初始化
+└── index.js         # 应用入口
 ```
 
-## 快速开始
+### 2. 核心功能模块
 
-### 1. 安装依赖
+#### 游戏服务 (gameService.js)
+- **GameResultCalculator**: 游戏结果计算
+  - 大小单双判断
+  - 豹子、顺子、对子检测
+  - 极值（极大/极小）判断
+  - 赔率计算
+
+- **BetValidator**: 投注验证
+  - 金额验证
+  - 余额检查
+  - 命令解析
+
+#### 投注服务 (betService.js)
+- 投注下单
+- 投注取消
+- 开奖结算
+- 赔率计算
+- 投注记录查询
+
+#### 用户服务 (userService.js)
+- 用户创建/获取
+- 余额管理
+- 存款/取款
+- 返水分发
+- 用户统计
+- VIP 管理
+
+#### 定时任务 (scheduler.js)
+- 每日 23:59 自动返水
+- 每日 00:01 统计重置
+- 每 3 分钟生成新期数
+- 每周日清理旧数据
+
+### 3. 数据库设计
+
+使用 InnoDB 引擎，支持事务和外键约束：
+
+**主要表结构:**
+- `users`: 用户信息（余额、统计、VIP 状态等）
+- `bets`: 投注记录
+- `game_periods`: 期数管理
+- `transactions`: 交易流水
+- `daily_stats`: 每日统计
+- `user_period_stats`: 用户周期统计
+- `admins`: 管理员账户
+- `system_settings`: 系统设置
+
+### 4. API 接口
+
+#### 游戏 API (`/api/game`)
+```
+POST   /bet              # 下注
+POST   /bet/cancel       # 取消投注
+GET    /bets/:userId     # 查询投注记录
+GET    /stats/today/:userId  # 今日统计
+POST   /result           # 设置开奖结果
+GET    /period/current   # 当前期数
+GET    /history          # 历史开奖
+```
+
+#### 用户 API (`/api/user`)
+```
+GET    /:telegramId           # 获取/创建用户
+GET    /:userId/balance       # 查询余额
+GET    /:userId/stats         # 用户统计
+POST   /:userId/deposit       # 存款
+POST   /:userId/withdraw      # 取款
+GET    /list                  # 用户列表
+PUT    /:userId/block         # 封禁用户
+PUT    /:userId/vip           # VIP 设置
+```
+
+#### 管理 API (`/api/admin`)
+```
+# 管理后台相关接口
+```
+
+### 5. 安全特性
+
+- Helmet.js 安全头
+- CORS 跨域控制
+- JWT 认证
+- 请求速率限制
+- SQL 注入防护（参数化查询）
+- 输入验证
+
+### 6. 日志与监控
+
+使用 Winston 日志库：
+- 控制台输出
+- 错误日志文件
+- 综合日志文件
+- JSON 格式便于分析
+
+## 安装部署
+
+### 环境要求
+- Node.js >= 18.0.0
+- MySQL >= 8.0
+- Redis (可选，用于缓存)
+
+### 安装步骤
 
 ```bash
 cd refactor_v2
+
+# 安装依赖
 npm install
-```
 
-### 2. 配置环境变量
-
-```bash
+# 配置环境变量
 cp .env.example .env
-# 编辑 .env 文件，填入数据库配置、JWT 密钥等
-```
+# 编辑 .env 文件配置数据库等信息
 
-### 3. 初始化数据库
-
-```bash
+# 初始化数据库
 npm run db:init
-```
 
-### 4. 启动服务
+# 启动服务
+npm start
 
-开发模式：
-```bash
+# 开发模式
 npm run dev
 ```
 
-生产模式：
-```bash
-npm start
+### 环境变量 (.env)
+
+```env
+# 服务器
+PORT=3000
+NODE_ENV=development
+
+# 数据库
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=your_password
+DB_NAME=canada28_v2
+
+# Redis (可选)
+REDIS_HOST=localhost
+REDIS_PORT=6379
+
+# JWT
+JWT_SECRET=your_jwt_secret
+JWT_EXPIRES_IN=7d
+
+# Telegram Bot
+TELEGRAM_BOT_TOKEN=your_bot_token
 ```
 
-## API 接口文档
+## 与原 app.js 的对比
 
-### 用户管理
+| 特性 | 原 app.js | 重构后 |
+|------|----------|--------|
+| 架构 | 单文件 | 模块化 |
+| 数据库 | 回调 | Promise/async-await |
+| 错误处理 | console.log | Winston 日志 |
+| 代码行数 | ~3700 行 | ~800 行核心 |
+| 可测试性 | 低 | 高 |
+| 可维护性 | 低 | 高 |
+| API 接口 | 无 | RESTful |
+| 定时任务 | setInterval | node-cron |
 
-| 接口 | 方法 | 描述 |
-|------|------|------|
-| `/api/admin/users` | GET | 获取用户列表（分页、筛选） |
-| `/api/admin/users/:id/stats` | GET | 获取用户完整统计 |
-| `/api/admin/users/:id/bets` | GET | 获取用户投注记录（分页） |
+## 开发指南
 
-### 报表系统
+### 添加新功能
 
-| 接口 | 方法 | 描述 |
-|------|------|------|
-| `/api/admin/reports/overview` | GET | 实时平台概览 |
-| `/api/admin/reports/daily` | GET | 每日汇总报表 |
-| `/api/admin/reports/profit-ranking` | GET | 用户盈亏排行榜 |
-| `/api/admin/reports/game-types` | GET | 游戏类型统计 |
-| `/api/admin/reports/hourly-trend` | GET | 小时趋势分析 |
-| `/api/admin/reports/large-bets` | GET | 大额投注监控 |
-| `/api/admin/reports/agent-commission` | GET | 代理佣金报表 |
-| `/api/admin/reports/transactions` | GET | 充值提现分析 |
+1. 在 `services/` 创建业务逻辑
+2. 在 `routes/` 添加 API 端点
+3. 在 `database/init.js` 更新表结构（如需要）
+4. 编写单元测试
 
-## 对比原系统
+### 代码规范
 
-| 功能 | 原系统 | 重构后 |
-|------|--------|--------|
-| SQL 安全 | ❌ 字符串拼接 | ✅ 参数化查询 |
-| 投注记录 | ❌ 硬编码 100 条 | ✅ 完整分页 |
-| 用户统计 | ❌ 4 个字段 | ✅ 15+ 字段 |
-| 中奖率 | ❌ 无 | ✅ 精确计算 |
-| 报表功能 | ❌ 基础 4 个 | ✅ 10+ 种 |
-| 权限控制 | ❌ 无 | ✅ RBAC |
-| 事务处理 | ❌ 无 | ✅ 完整支持 |
-| API 限流 | ❌ 无 | ✅ 多层限流 |
+- 使用 ES6+ 语法
+- async/await 处理异步
+- JSDoc 注释
+- 统一的错误处理
 
-## 下一步计划
+## 后续计划
 
-1. **Telegram Bot 集成** - 在 `src/telegram/` 目录下实现机器人逻辑
-2. **前端管理面板** - Vue3 + Element Plus 开发可视化后台
-3. **Redis 缓存** - 提升高频查询性能
-4. **定时任务** - 自动结算、报表生成
-5. **WebSocket** - 实时数据推送
+- [ ] Telegram Bot 集成
+- [ ] WebSocket 实时推送
+- [ ] 管理后台前端
+- [ ] 单元测试覆盖
+- [ ] Docker 容器化
+- [ ] CI/CD 流程
 
-## 注意事项
+## 许可证
 
-⚠️ **生产环境部署前必须：**
-- 修改 `.env` 中的默认密钥
-- 配置 HTTPS
-- 设置合适的数据库连接池大小
-- 配置日志轮转
-- 设置防火墙规则
+MIT License
